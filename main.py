@@ -1,7 +1,16 @@
 """SecureKit — a desktop security & cryptography toolkit.
 
-Application shell: builds the main window, a placeholder for the tool
-tabs, and the shared activity log used by every tool.
+Final-year project (OSSD). A single Tkinter application that bundles
+several everyday security utilities behind a tabbed interface:
+
+  * Hash engine        — MD5 / SHA-1 / SHA-256 / SHA-512 digests
+  * Password generator — CSPRNG-backed random passwords
+  * Encoder / decoder  — Base64 / Base32 / Hex / URL
+  * Cipher workbench    — Caesar & Vigenere classical ciphers
+  * Strength analyzer  — live password strength scoring
+
+Every tool reports what it does into a shared activity log so the
+session is fully auditable.
 
 Run with:  python main.py
 """
@@ -10,8 +19,16 @@ import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
 
+from modules import (
+    HashGeneratorFrame,
+    PasswordGeneratorFrame,
+    EncoderDecoderFrame,
+    CipherToolsFrame,
+    PasswordStrengthFrame,
+)
+
 APP_TITLE = "SecureKit — Security & Cryptography Toolkit"
-APP_VERSION = "0.1.0"
+APP_VERSION = "1.0.0"
 
 
 class SecureKitApp(tk.Tk):
@@ -23,13 +40,14 @@ class SecureKitApp(tk.Tk):
 
         self._configure_style()
         self._build_header()
-        self._build_log()
+        self._build_log()  # log must exist before tabs use the callback
         self._build_tabs()
 
-        self.log("SecureKit started.")
+        self.log("SecureKit started. Select a tool tab to begin.")
 
     def _configure_style(self):
         style = ttk.Style(self)
+        # 'clam' is available on all platforms and themes cleanly.
         try:
             style.theme_use("clam")
         except tk.TclError:
@@ -46,16 +64,19 @@ class SecureKitApp(tk.Tk):
         )
 
     def _build_tabs(self):
-        # Tool tabs are added in later iterations.
-        self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill="both", expand=True, padx=10, pady=10)
-        placeholder = ttk.Frame(self.notebook, padding=40)
-        ttk.Label(
-            placeholder,
-            text="Tools coming soon...",
-            font=("Arial", 12, "italic"),
-        ).pack()
-        self.notebook.add(placeholder, text="Home")
+        notebook = ttk.Notebook(self)
+        notebook.pack(fill="both", expand=True, padx=10, pady=10)
+
+        tabs = [
+            ("Hash Engine", HashGeneratorFrame),
+            ("Password Gen", PasswordGeneratorFrame),
+            ("Encoder", EncoderDecoderFrame),
+            ("Ciphers", CipherToolsFrame),
+            ("Strength", PasswordStrengthFrame),
+        ]
+        for label, frame_cls in tabs:
+            frame = frame_cls(notebook, self.log)
+            notebook.add(frame, text=label)
 
     def _build_log(self):
         log_frame = ttk.LabelFrame(self, text=" Activity Log ", padding=6)
@@ -77,6 +98,7 @@ class SecureKitApp(tk.Tk):
         self.log_text.config(yscrollcommand=scrollbar.set)
 
     def log(self, message):
+        """Append a timestamped line to the shared activity log."""
         timestamp = datetime.now().strftime("%H:%M:%S")
         self.log_text.config(state="normal")
         self.log_text.insert(tk.END, f"[{timestamp}] {message}\n")
